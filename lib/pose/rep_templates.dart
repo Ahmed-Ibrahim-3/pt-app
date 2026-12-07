@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'pose_comparison.dart';
 
 class JointTarget {
@@ -73,6 +71,22 @@ class BuiltInExerciseCatalog {
       _ => id,
     };
     return all().firstWhere((e) => e.id == normalized);
+  }
+
+  // Match only known lifts. Other exercises can have a different movement
+  // pattern even when their names contain words such as "curl" or "press".
+  static String? forWorkoutName(String name) {
+    final normalized = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+    return switch (normalized) {
+      'squat' || 'back squat' || 'barbell squat' || 'barbell back squat' => 'squat',
+      'bench press' || 'barbell bench press' || 'barbell bench press medium grip' => 'bench_press',
+      'curl' || 'bicep curl' || 'biceps curl' || 'barbell curl' || 'dumbbell bicep curl'
+        || 'dumbbell biceps curl' || 'dumbbell curl' => 'curl',
+      'shoulder press' || 'overhead press' || 'dumbbell shoulder press'
+        || 'barbell shoulder press' => 'shoulder_press',
+      'deadlift' || 'barbell deadlift' || 'conventional deadlift' => 'deadlift',
+      _ => null,
+    };
   }
 
   static String displayName(String id) => switch (id) {

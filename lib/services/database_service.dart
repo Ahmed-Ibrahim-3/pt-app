@@ -50,7 +50,7 @@ class MealDatabaseService {
   List<Meal> getMealsForDay(DateTime day) {
     final box = _requireBox;
     final start = DateTime(day.year, day.month, day.day);
-    final end = start.add(const Duration(days: 1));
+    final end = DateTime(day.year, day.month, day.day + 1);
     return box.values
         .where((m) => !m.loggedAt.isBefore(start) && m.loggedAt.isBefore(end))
         .toList()

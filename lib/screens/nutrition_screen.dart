@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../widgets/week_selector.dart';
 
 import 'nutrition_analytics_screen.dart'; 
 
@@ -15,13 +16,19 @@ import '/services/nutrition_service.dart';
 
 
 
-class NutritionScreen extends ConsumerWidget {
+class NutritionScreen extends ConsumerStatefulWidget {
   const NutritionScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final initAsync = ref.watch(initMealsProvider);
+  ConsumerState<NutritionScreen> createState() => _NutritionScreenState();
+}
 
+class _NutritionScreenState extends ConsumerState<NutritionScreen> {
+  DateTime _day = DateUtils.dateOnly(DateTime.now());
+
+  @override
+  Widget build(BuildContext context) {
+    final mealsAsync = ref.watch(mealsForDayProvider(_day));
     return Scaffold(
       appBar: AppBar(
         title: const Text('Nutrition'),
@@ -39,47 +46,40 @@ class NutritionScreen extends ConsumerWidget {
         label: const Text('Create meal'),
       ),
       
-      body: initAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, st) => Center(child: Text('Init failed: $e')),
-        data: (_) {
-          final mealsAsync = ref.watch(mealsForTodayProvider);
-          return mealsAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, st) => Center(child: Text('Failed to load meals: $e')),
-            data: (meals) {
-              final totals = _sumTotals(meals);
-              final grouped = _groupByHour(meals);
-
-              return RefreshIndicator(
-                onRefresh: () async {},
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                  children: [
-                    _TotalsHeader(totals: totals),
-                    const SizedBox(height: 16),
-                    _TimelineSection(
-                      grouped: grouped,
-                      onEditMeal: (meal) =>
-                          _openLogMealSheet(context, ref, existing: meal),
-                    ),
-                  ],
-                ),
-              );
-            },
-          );
-        },
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: [
+          WeekSelector(
+            selected: _day,
+            onSelected: (day) => setState(() => _day = day),
+          ),
+          const SizedBox(height: 12),
+          ...mealsAsync.when<List<Widget>>(
+            loading: () => [const Center(child: CircularProgressIndicator())],
+            error: (e, _) => [Text('Failed to load meals: $e')],
+            data: (meals) => [
+              _TotalsHeader(totals: _sumTotals(meals)),
+              const SizedBox(height: 16),
+              _TimelineSection(
+                grouped: _groupByHour(meals),
+                onEditMeal: (meal) => _openLogMealSheet(context, ref, existing: meal),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
   void _openLogMealSheet(BuildContext context, WidgetRef ref, {Meal? existing}) {
+    final now = DateTime.now();
+    final initialTime = DateTime(_day.year, _day.month, _day.day, now.hour, now.minute);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => _LogMealSheet(ref: ref, existing: existing),
+      builder: (_) => _LogMealSheet(ref: ref, initialTime: initialTime, existing: existing),
     );
   }
 }
@@ -206,8 +206,6 @@ class _TimelineSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Today', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
         ...List.generate(entries.length, (i) {
           final hour = entries[i].key;
           final meals = entries[i].value;
@@ -390,8 +388,9 @@ class _MealCard extends StatelessWidget {
 }
 
 class _LogMealSheet extends ConsumerStatefulWidget {
-  const _LogMealSheet({required this.ref, this.existing});
+  const _LogMealSheet({required this.ref, required this.initialTime, this.existing});
   final WidgetRef ref;
+  final DateTime initialTime;
   final Meal? existing;
   @override
   ConsumerState<_LogMealSheet> createState() => _LogMealSheetState();
@@ -412,12 +411,76 @@ class _LogMealSheetState extends ConsumerState<_LogMealSheet> {
   bool _busy = false;
 
   final List<_FoodSelection> _selected = [];
+  String? _savedTemplateId;
+  String? _savedName;
+  String? _savedNotes;
+  String? _saveError;
+  bool _savingTemplate = false;
+  bool _loggingMeal = false;
+  late final String _logId =
+      widget.existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString();
+
+  String _draftName(String fallback) {
+    final name = _mealNameCtrl.text.trim();
+    if (name.isNotEmpty) return name;
+    return _selected.length == 1 ? _selected.first.name : fallback;
+  }
+
+  Meal _draftMeal(String id, String name) => Meal(
+        id: id,
+        name: name,
+        calories: _kcal,
+        protein: _p,
+        carbs: _c,
+        fat: _f,
+        notes: _encodeNotes(_selected),
+        loggedAt: _dateTime,
+      );
+
+  Future<void> _logMeal() async {
+    if (_loggingMeal || _selected.isEmpty) return;
+    final name = _draftName('Meal');
+    setState(() => _loggingMeal = true);
+    try {
+      await ref.read(mealControllerProvider.notifier).addOrUpdateMeal(_draftMeal(_logId, name));
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _loggingMeal = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Couldn’t log meal: $error')));
+      }
+    }
+  }
+
+  Future<void> _saveForLater() async {
+    if (_savingTemplate || _selected.isEmpty) return;
+    final id = _savedTemplateId ?? DateTime.now().microsecondsSinceEpoch.toString();
+    final name = _draftName('Saved meal');
+    final template = _draftMeal(id, name);
+    setState(() {
+      _savingTemplate = true;
+      _saveError = null;
+    });
+    try {
+      await ref.read(savedMealsActionsProvider).saveMealTemplate(template);
+      if (!mounted) return;
+      setState(() {
+        _savedTemplateId = id;
+        _savedName = name;
+        _savedNotes = template.notes;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _saveError = 'Couldn’t save this meal. Try again.');
+    } finally {
+      if (mounted) setState(() => _savingTemplate = false);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _mealNameCtrl = TextEditingController(text: widget.existing?.name ?? 'Meal');
-    _dateTime = widget.existing?.loggedAt ?? DateTime.now();
+    _dateTime = widget.existing?.loggedAt ?? widget.initialTime;
 
     if (widget.existing?.notes != null && widget.existing!.notes!.isNotEmpty) {
       _selected.addAll(_FoodSelection.fromNotes(widget.existing!.notes));
@@ -447,6 +510,7 @@ class _LogMealSheetState extends ConsumerState<_LogMealSheet> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _mealNameCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
@@ -507,6 +571,8 @@ class _LogMealSheetState extends ConsumerState<_LogMealSheet> {
       orElse: () => const <String>[],
     );
     final editing = widget.existing != null;
+    final templateSaved = _savedName == _draftName('Saved meal') &&
+        _savedNotes == _encodeNotes(_selected);
 
     final savedMeals = ref.watch(savedMealsProvider).maybeWhen(
       data: (v) => v,
@@ -528,6 +594,7 @@ class _LogMealSheetState extends ConsumerState<_LogMealSheet> {
 
             TextFormField(
               controller: _mealNameCtrl,
+              onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 labelText: 'Meal name',
                 border: OutlineInputBorder(),
@@ -557,6 +624,106 @@ class _LogMealSheetState extends ConsumerState<_LogMealSheet> {
               ),
             ),
 
+            if (_selected.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text('Added ingredients', style: Theme.of(context).textTheme.titleMedium),
+              _SelectedFoodsList(
+                items: _selected,
+                onRemove: (i) => setState(() => _selected.removeAt(i)),
+              ),
+            ],
+
+            const SizedBox(height: 16),
+
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _macro('kcal', _kcal),
+                    _macro('P', _p),
+                    _macro('C', _c),
+                    _macro('F', _f),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            Row(
+              children: [
+                if (editing)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Delete meal'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                        side: BorderSide(color: Theme.of(context).colorScheme.error),
+                      ),
+                      onPressed: () async {
+                        final theme = Theme.of(context);
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (_) => AlertDialog(
+                            title: const Text('Delete meal?'),
+                            content: const Text(
+                              'This will remove the meal and its items from your log.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context, false),
+                                child: const Text('Cancel'),
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: theme.colorScheme.error,
+                                ),
+                                onPressed: () => Navigator.pop(context, true),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        );
+
+                        if (confirm == true) {
+                          await widget.ref
+                              .read(mealControllerProvider.notifier)
+                              .deleteMeal(widget.existing!.id);
+                          if (context.mounted) Navigator.pop(context);
+                        }
+                      },
+                    ),
+                  ),
+                if (editing) const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    icon: Icon(editing ? Icons.save_outlined : Icons.check),
+                    label: Text(editing ? 'Save changes' : 'Log meal'),
+                    onPressed: _selected.isEmpty || _savingTemplate || _loggingMeal
+                        ? null
+                        : _logMeal,
+                  ),
+                ),
+                if (!editing) const SizedBox(width: 8),
+
+                if (!editing)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: Icon(templateSaved ? Icons.check : Icons.bookmark_add_outlined),
+                      label: Text(_savingTemplate
+                          ? 'Saving…'
+                          : templateSaved ? 'Saved for later' : 'Save for later'),
+                      onPressed: _selected.isEmpty || _savingTemplate || _loggingMeal || templateSaved
+                          ? null
+                          : _saveForLater,
+                    ),
+                  ),
+              ],
+            ),
+            if (_saveError != null)
+              Text(_saveError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             const SizedBox(height: 16),
             Text('Add foods', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
@@ -628,6 +795,13 @@ class _LogMealSheetState extends ConsumerState<_LogMealSheet> {
                         if (confirm == true) {
                           await ref.read(savedMealControllerProvider.notifier).delete(sm.id);
                           if (!mounted) return;
+                          if (sm.id == _savedTemplateId) {
+                            setState(() {
+                              _savedTemplateId = null;
+                              _savedName = null;
+                              _savedNotes = null;
+                            });
+                          }
                           if (context.mounted){
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text('Deleted "${sm.name}"')),
@@ -662,156 +836,6 @@ class _LogMealSheetState extends ConsumerState<_LogMealSheet> {
               onAdd: _addFromFatSecret,
             ),
 
-            if (_selected.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              _SelectedFoodsList(
-                items: _selected,
-                onRemove: (i) => setState(() => _selected.removeAt(i)),
-              ),
-            ],
-
-            const SizedBox(height: 16),
-
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _macro('kcal', _kcal),
-                    _macro('P', _p),
-                    _macro('C', _c),
-                    _macro('F', _f),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            Row(
-              children: [
-                if (editing)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Delete meal'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
-                        side: BorderSide(color: Theme.of(context).colorScheme.error),
-                      ),
-                      onPressed: () async {
-                        final theme = Theme.of(context);
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (_) => AlertDialog(
-                            title: const Text('Delete meal?'),
-                            content: const Text(
-                              'This will remove the meal and its items from today.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context, false),
-                                child: const Text('Cancel'),
-                              ),
-                              TextButton(
-                                style: TextButton.styleFrom(
-                                  foregroundColor: theme.colorScheme.error,
-                                ),
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('Delete'),
-                              ),
-                            ],
-                          ),
-                        ); 
-
-                        if (confirm == true) {
-                          await widget.ref
-                              .read(mealControllerProvider.notifier)
-                              .deleteMeal(widget.existing!.id);
-                          if (context.mounted) Navigator.pop(context);
-                        }
-                      },
-                    ),
-                  ),
-                if (editing) const SizedBox(width: 8),
-                  Expanded(
-                    child: editing
-                        ? FilledButton.icon(
-                            icon: const Icon(Icons.save_outlined),
-                            label: const Text('Save changes'),
-                            onPressed: _selected.isEmpty
-                                ? null
-                                : () async {
-                                    final meal = Meal(
-                                      id: widget.existing!.id,
-                                      name: (_mealNameCtrl.text.trim().isEmpty)
-                                          ? (_selected.length == 1 ? _selected.first.name : 'Meal')
-                                          : _mealNameCtrl.text.trim(),
-                                      calories: _kcal,
-                                      protein: _p,
-                                      carbs: _c,
-                                      fat: _f,
-                                      loggedAt: _dateTime,
-                                      notes: _encodeNotes(_selected),
-                                    );
-                                    await widget.ref.read(mealControllerProvider.notifier).addOrUpdateMeal(meal);
-                                    if (context.mounted) Navigator.pop(context);
-                                  },
-                          )
-                        : FilledButton.icon(
-                            icon: const Icon(Icons.check),
-                            label: const Text('Log meal'),
-                            onPressed: _selected.isEmpty
-                                ? null
-                                : () async {
-                                    final meal = Meal(
-                                      id: DateTime.now().microsecondsSinceEpoch.toString(),
-                                      name: (_mealNameCtrl.text.trim().isEmpty)
-                                          ? (_selected.length == 1 ? _selected.first.name : 'Meal')
-                                          : _mealNameCtrl.text.trim(),
-                                      calories: _kcal,
-                                      protein: _p,
-                                      carbs: _c,
-                                      fat: _f,
-                                      loggedAt: _dateTime, 
-                                      notes: _encodeNotes(_selected),
-                                    );
-                                    await widget.ref.read(mealControllerProvider.notifier).addOrUpdateMeal(meal);
-                                    if (context.mounted) Navigator.pop(context);
-                                  },
-                          ),
-                  ),
-
-                  if (!editing) const SizedBox(width: 8),
-
-                  if (!editing)
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.bookmark_add_outlined),
-                        label: const Text('Save for later'),
-                        onPressed: _selected.isEmpty
-                            ? null
-                            : () async {
-                                final name = (_mealNameCtrl.text.trim().isEmpty)
-                                    ? (_selected.length == 1 ? _selected.first.name : 'Saved meal')
-                                    : _mealNameCtrl.text.trim();
-
-                                final actions = ref.read(savedMealsActionsProvider);
-                                await actions.saveMealTemplate(Meal(id: DateTime.now().microsecondsSinceEpoch.toString(), name: name, calories: _kcal, protein: _p, carbs: _c, fat: _f, notes: _encodeNotes(_selected), loggedAt: DateTime.now()));
-
-                                if (!mounted) return;
-                                if (context.mounted){
-                                  Navigator.pop(context);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Saved "$name" for later')),
-                                  );
-                                }
-                              },
-                      ),
-                    ),
-
-              ],
-              ),
             const SizedBox(height: 8),
           ],
         ),
@@ -978,12 +1002,10 @@ class _SelectedFoodsList extends StatelessWidget {
       }
 
 
-        final qty = formatQty(it.servingsCount!, it.servingDesc!);
-        Text('$qty · ${it.calories.toStringAsFixed(0)} kcal, '
-            'P ${_fmtNum(it.protein)}, '
-            'C ${_fmtNum(it.carbs)}, '
-            'F ${_fmtNum(it.fat)}');
-        
+        final qty = it.isServing
+            ? formatQty(it.servingsCount ?? 1, it.servingDesc ?? 'serving')
+            : '${_fmtNum(it.grams ?? 0)} g';
+
         return ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(it.name),

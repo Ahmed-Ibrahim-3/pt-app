@@ -169,10 +169,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final remainingKcal = math.max(0.0, kcalGoal - consumedKcal);
     final pctKcal = kcalGoal <= 0 ? 0.0 : (consumedKcal / kcalGoal).clamp(0.0, 1.0);
 
-    final remP = math.max(0.0, targets.proteinG - consumedP);
-    final remC = math.max(0.0, targets.carbsG - consumedC);
-    final remF = math.max(0.0, targets.fatG - consumedF);
-
     return Card(
       elevation: 4,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -203,9 +199,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             backgroundColor: Theme.of(context)
                                 .progressIndicatorTheme
                                 .circularTrackColor,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Theme.of(context).progressIndicatorTheme.color!,
-                            ),
                           ),
                         ),
                         Column(
@@ -244,21 +237,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     children: [
                       _MacroBar(
                         label: 'Protein',
-                        remaining: remP, goal: targets.proteinG.toDouble(), 
+                        consumed: consumedP, goal: targets.proteinG.toDouble(),
                         icon: Icons.fitness_center, units: 'g',
                         color: Colors.red,
                       ),
                       const SizedBox(width: 0),
                       _MacroBar(
                         label: 'Carbs',
-                        remaining: remC, goal: targets.carbsG.toDouble(),
+                        consumed: consumedC, goal: targets.carbsG.toDouble(),
                         icon: Icons.grain, units: 'g',
                         color: Colors.blue,
                       ),
                       const SizedBox(width: 0),
                       _MacroBar(
                         label: 'Fat',
-                        remaining: remF, goal: targets.fatG.toDouble(),
+                        consumed: consumedF, goal: targets.fatG.toDouble(),
                         icon: Icons.egg, units: 'g',
                         color: Colors.yellow,
                       ),
@@ -491,14 +484,14 @@ class _MonthModel {
 
 class _MacroBar extends StatelessWidget {
   final String label;
-  final double remaining;
+  final double consumed;
   final double goal;
   final IconData icon;
   final String units;
   final Color color;
   const _MacroBar({
     required this.label,
-    required this.remaining,
+    required this.consumed,
     required this.goal,
     required this.icon,
     required this.units,
@@ -508,48 +501,53 @@ class _MacroBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trackHeight = 90.0;
-    final pctRemaining = goal <= 0 ? 0.0 : (remaining / goal).clamp(0.0, 1.0);
+    final fractionConsumed = goal <= 0 ? 0.0 : (consumed / goal).clamp(0.0, 1.0);
     return Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: trackHeight,
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final h = constraints.maxHeight * pctRemaining;
-                  return Container(
-                    width: 14, 
-                    height: constraints.maxHeight,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
-                        width: 14,
-                        height: h,
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8), top: Radius.circular(8)),
+      child: Semantics(
+        label: label,
+        value: '${consumed.round()} of ${goal.round()} $units consumed',
+        excludeSemantics: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: trackHeight,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final h = constraints.maxHeight * fractionConsumed;
+                    return Container(
+                      width: 14,
+                      height: constraints.maxHeight,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
+                          width: 14,
+                          height: h,
+                          decoration: BoxDecoration(
+                            color: color,
+                            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8), top: Radius.circular(8)),
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Icon(icon, size: 18),
-          const SizedBox(height: 2),
-          Text('${remaining.toStringAsFixed(0)}$units', style: Theme.of(context).textTheme.labelSmall),
-        ],
+            const SizedBox(height: 6),
+            Icon(icon, size: 18),
+            const SizedBox(height: 2),
+            Text('${consumed.toStringAsFixed(0)}$units', style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
       ),
     );
   }

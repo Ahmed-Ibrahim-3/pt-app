@@ -9,6 +9,7 @@ import 'package:pt/firebase_options.dart';
 
 import 'auth_gate.dart';
 import 'models/meal_model.dart';
+import 'models/saved_meal.dart';
 import 'models/workout_plan.dart';
 import 'models/workout_plan_assignment.dart';
 import 'models/workout_session.dart';
@@ -19,6 +20,7 @@ Future<void> _initHive() async {
   await Hive.initFlutter();
 
   Hive.registerAdapter(MealAdapter());
+  Hive.registerAdapter(SavedMealAdapter());
   Hive.registerAdapter(ExercisePlanAdapter());
   Hive.registerAdapter(PlanAssignmentAdapter());
   Hive.registerAdapter(WorkoutSessionAdapter());

@@ -1,0 +1,216 @@
+Date : 2026-04-16 20:16:32
+Directory : /Users/ahmed/Documents/pt/pt
+Total : 121 files,  27227 codes, 270 comments, 1819 blanks, all 29316 lines
+
+Languages
++--------------------+------------+------------+------------+------------+------------+
+| language           | files      | code       | comment    | blank      | total      |
++--------------------+------------+------------+------------+------------+------------+
+| JSON               |         11 |     14,341 |          0 |         10 |     14,351 |
+| Dart               |         56 |     10,609 |         54 |      1,397 |     12,060 |
+| XML                |         17 |        600 |         42 |         22 |        664 |
+| C++                |         12 |        524 |        113 |        167 |        804 |
+| TypeScript         |          1 |        441 |         16 |         72 |        529 |
+| CMake              |          6 |        425 |          0 |         80 |        505 |
+| Ruby               |          2 |         74 |          4 |         20 |         98 |
+| Swift              |          5 |         49 |          4 |         17 |         70 |
+| YAML               |          4 |         49 |         22 |         11 |         82 |
+| Markdown           |          2 |         38 |          0 |         14 |         52 |
+| JavaScript         |          1 |         33 |          0 |          1 |         34 |
+| HTML               |          1 |         19 |         15 |          5 |         39 |
+| JSON with Comments |          1 |         17 |          0 |          1 |         18 |
+| Java Properties    |          2 |          8 |          0 |          2 |         10 |
++--------------------+------------+------------+------------+------------+------------+
+
+Directories
++--------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| path                                                                                       | files      | code       | comment    | blank      | total      |
++--------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| .                                                                                          |        121 |     27,227 |        270 |      1,819 |     29,316 |
+| . (Files)                                                                                  |          9 |      4,190 |         22 |         27 |      4,239 |
+| .idea                                                                                      |          5 |         85 |          0 |          3 |         88 |
+| .idea (Files)                                                                              |          2 |         45 |          0 |          2 |         47 |
+| .idea/libraries                                                                            |          2 |         34 |          0 |          1 |         35 |
+| .idea/runConfigurations                                                                    |          1 |          6 |          0 |          0 |          6 |
+| android                                                                                    |         11 |        148 |         40 |         17 |        205 |
+| android (Files)                                                                            |          2 |         32 |          0 |          2 |         34 |
+| android/app                                                                                |          8 |        111 |         40 |         14 |        165 |
+| android/app (Files)                                                                        |          1 |         46 |          0 |          0 |         46 |
+| android/app/src                                                                            |          7 |         65 |         40 |         14 |        119 |
+| android/app/src/debug                                                                      |          1 |          3 |          4 |          1 |          8 |
+| android/app/src/main                                                                       |          5 |         59 |         32 |         12 |        103 |
+| android/app/src/main (Files)                                                               |          1 |         33 |          0 |          6 |         39 |
+| android/app/src/main/res                                                                   |          4 |         26 |         32 |          6 |         64 |
+| android/app/src/main/res/drawable                                                          |          1 |          4 |          7 |          2 |         13 |
+| android/app/src/main/res/drawable-v21                                                      |          1 |          4 |          7 |          2 |         13 |
+| android/app/src/main/res/values                                                            |          1 |          9 |          9 |          1 |         19 |
+| android/app/src/main/res/values-night                                                      |          1 |          9 |          9 |          1 |         19 |
+| android/app/src/profile                                                                    |          1 |          3 |          4 |          1 |          8 |
+| android/gradle                                                                             |          1 |          5 |          0 |          1 |          6 |
+| android/gradle/wrapper                                                                     |          1 |          5 |          0 |          1 |          6 |
+| functions                                                                                  |          6 |     10,449 |         16 |         77 |     10,542 |
+| functions (Files)                                                                          |          5 |     10,008 |          0 |          5 |     10,013 |
+| functions/src                                                                              |          1 |        441 |         16 |         72 |        529 |
+| ios                                                                                        |          9 |        271 |          7 |         23 |        301 |
+| ios (Files)                                                                                |          1 |         42 |          3 |         10 |         55 |
+| ios/Runner                                                                                 |          7 |        222 |          2 |          9 |        233 |
+| ios/Runner (Files)                                                                         |          2 |         13 |          0 |          3 |         16 |
+| ios/Runner/Assets.xcassets                                                                 |          3 |        148 |          0 |          4 |        152 |
+| ios/Runner/Assets.xcassets/AppIcon.appiconset                                              |          1 |        122 |          0 |          1 |        123 |
+| ios/Runner/Assets.xcassets/LaunchImage.imageset                                            |          2 |         26 |          0 |          3 |         29 |
+| ios/Runner/Base.lproj                                                                      |          2 |         61 |          2 |          2 |         65 |
+| ios/RunnerTests                                                                            |          1 |          7 |          2 |          4 |         13 |
+| lib                                                                                        |         55 |     10,595 |         44 |      1,390 |     12,029 |
+| lib (Files)                                                                                |          4 |        257 |         10 |         42 |        309 |
+| lib/models                                                                                 |         11 |        698 |         20 |        134 |        852 |
+| lib/pose                                                                                   |          9 |      2,178 |          0 |        331 |      2,509 |
+| lib/providers                                                                              |          9 |        788 |          0 |        138 |        926 |
+| lib/screens                                                                                |         14 |      5,661 |          8 |        581 |      6,250 |
+| lib/services                                                                               |          8 |      1,013 |          6 |        164 |      1,183 |
+| linux                                                                                      |          6 |        299 |         28 |         75 |        402 |
+| linux (Files)                                                                              |          1 |        104 |          0 |         25 |        129 |
+| linux/flutter                                                                              |          1 |         79 |          0 |         10 |         89 |
+| linux/runner                                                                               |          4 |        116 |         28 |         40 |        184 |
+| macos                                                                                      |          6 |        473 |          3 |         23 |        499 |
+| macos (Files)                                                                              |          1 |         32 |          1 |         10 |         43 |
+| macos/Runner                                                                               |          4 |        434 |          0 |          9 |        443 |
+| macos/Runner (Files)                                                                       |          2 |         23 |          0 |          7 |         30 |
+| macos/Runner/Assets.xcassets                                                               |          1 |         68 |          0 |          1 |         69 |
+| macos/Runner/Assets.xcassets/AppIcon.appiconset                                            |          1 |         68 |          0 |          1 |         69 |
+| macos/Runner/Base.lproj                                                                    |          1 |        343 |          0 |          1 |        344 |
+| macos/RunnerTests                                                                          |          1 |          7 |          2 |          4 |         13 |
+| test                                                                                       |          1 |         14 |         10 |          7 |         31 |
+| web                                                                                        |          2 |         54 |         15 |          6 |         75 |
+| windows                                                                                    |         11 |        649 |         85 |        171 |        905 |
+| windows (Files)                                                                            |          1 |         89 |          0 |         20 |        109 |
+| windows/flutter                                                                            |          1 |         98 |          0 |         12 |        110 |
+| windows/runner                                                                             |          9 |        462 |         85 |        139 |        686 |
++--------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+
+Files
++--------------------------------------------------------------------------------------------+--------------------+------------+------------+------------+------------+
+| filename                                                                                   | language           | code       | comment    | blank      | total      |
++--------------------------------------------------------------------------------------------+--------------------+------------+------------+------------+------------+
+| /Users/ahmed/Documents/pt/pt/.gitignore.yaml                                               | YAML               |          0 |          0 |          1 |          1 |
+| /Users/ahmed/Documents/pt/pt/.idea/libraries/Dart_SDK.xml                                  | XML                |         19 |          0 |          0 |         19 |
+| /Users/ahmed/Documents/pt/pt/.idea/libraries/KotlinJavaRuntime.xml                         | XML                |         15 |          0 |          1 |         16 |
+| /Users/ahmed/Documents/pt/pt/.idea/modules.xml                                             | XML                |          9 |          0 |          1 |         10 |
+| /Users/ahmed/Documents/pt/pt/.idea/runConfigurations/main_dart.xml                         | XML                |          6 |          0 |          0 |          6 |
+| /Users/ahmed/Documents/pt/pt/.idea/workspace.xml                                           | XML                |         36 |          0 |          1 |         37 |
+| /Users/ahmed/Documents/pt/pt/README.md                                                     | Markdown           |         35 |          0 |         12 |         47 |
+| /Users/ahmed/Documents/pt/pt/analysis_options.yaml                                         | YAML               |          3 |         22 |          4 |         29 |
+| /Users/ahmed/Documents/pt/pt/android/app/google-services.json                              | JSON               |         46 |          0 |          0 |         46 |
+| /Users/ahmed/Documents/pt/pt/android/app/src/debug/AndroidManifest.xml                     | XML                |          3 |          4 |          1 |          8 |
+| /Users/ahmed/Documents/pt/pt/android/app/src/main/AndroidManifest.xml                      | XML                |         33 |          0 |          6 |         39 |
+| /Users/ahmed/Documents/pt/pt/android/app/src/main/res/drawable-v21/launch_background.xml   | XML                |          4 |          7 |          2 |         13 |
+| /Users/ahmed/Documents/pt/pt/android/app/src/main/res/drawable/launch_background.xml       | XML                |          4 |          7 |          2 |         13 |
+| /Users/ahmed/Documents/pt/pt/android/app/src/main/res/values-night/styles.xml              | XML                |          9 |          9 |          1 |         19 |
+| /Users/ahmed/Documents/pt/pt/android/app/src/main/res/values/styles.xml                    | XML                |          9 |          9 |          1 |         19 |
+| /Users/ahmed/Documents/pt/pt/android/app/src/profile/AndroidManifest.xml                   | XML                |          3 |          4 |          1 |          8 |
+| /Users/ahmed/Documents/pt/pt/android/gradle.properties                                     | Java Properties    |          3 |          0 |          1 |          4 |
+| /Users/ahmed/Documents/pt/pt/android/gradle/wrapper/gradle-wrapper.properties              | Java Properties    |          5 |          0 |          1 |          6 |
+| /Users/ahmed/Documents/pt/pt/android/pt_android.iml                                        | XML                |         29 |          0 |          1 |         30 |
+| /Users/ahmed/Documents/pt/pt/devtools_options.yaml                                         | YAML               |          3 |          0 |          1 |          4 |
+| /Users/ahmed/Documents/pt/pt/firebase.json                                                 | JSON               |         55 |          0 |          1 |         56 |
+| /Users/ahmed/Documents/pt/pt/functions/.eslintrc.js                                        | JavaScript         |         33 |          0 |          1 |         34 |
+| /Users/ahmed/Documents/pt/pt/functions/package-lock.json                                   | JSON               |      9,922 |          0 |          1 |      9,923 |
+| /Users/ahmed/Documents/pt/pt/functions/package.json                                        | JSON               |         31 |          0 |          1 |         32 |
+| /Users/ahmed/Documents/pt/pt/functions/src/index.ts                                        | TypeScript         |        441 |         16 |         72 |        529 |
+| /Users/ahmed/Documents/pt/pt/functions/tsconfig.dev.json                                   | JSON               |          5 |          0 |          1 |          6 |
+| /Users/ahmed/Documents/pt/pt/functions/tsconfig.json                                       | JSON with Comments |         17 |          0 |          1 |         18 |
+| /Users/ahmed/Documents/pt/pt/ios/Podfile                                                   | Ruby               |         42 |          3 |         10 |         55 |
+| /Users/ahmed/Documents/pt/pt/ios/Runner/AppDelegate.swift                                  | Swift              |         12 |          0 |          2 |         14 |
+| /Users/ahmed/Documents/pt/pt/ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json   | JSON               |        122 |          0 |          1 |        123 |
+| /Users/ahmed/Documents/pt/pt/ios/Runner/Assets.xcassets/LaunchImage.imageset/Contents.json | JSON               |         23 |          0 |          1 |         24 |
+| /Users/ahmed/Documents/pt/pt/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md     | Markdown           |          3 |          0 |          2 |          5 |
+| /Users/ahmed/Documents/pt/pt/ios/Runner/Base.lproj/LaunchScreen.storyboard                 | XML                |         36 |          1 |          1 |         38 |
+| /Users/ahmed/Documents/pt/pt/ios/Runner/Base.lproj/Main.storyboard                         | XML                |         25 |          1 |          1 |         27 |
+| /Users/ahmed/Documents/pt/pt/ios/Runner/Runner-Bridging-Header.h                           | C++                |          1 |          0 |          1 |          2 |
+| /Users/ahmed/Documents/pt/pt/ios/RunnerTests/RunnerTests.swift                             | Swift              |          7 |          2 |          4 |         13 |
+| /Users/ahmed/Documents/pt/pt/lib/auth_gate.dart                                            | Dart               |         58 |          0 |         14 |         72 |
+| /Users/ahmed/Documents/pt/pt/lib/firebase_options.dart                                     | Dart               |         54 |         10 |          6 |         70 |
+| /Users/ahmed/Documents/pt/pt/lib/home_page.dart                                            | Dart               |         42 |          0 |          5 |         47 |
+| /Users/ahmed/Documents/pt/pt/lib/main.dart                                                 | Dart               |        103 |          0 |         17 |        120 |
+| /Users/ahmed/Documents/pt/pt/lib/models/meal_model.dart                                    | Dart               |         51 |          0 |         14 |         65 |
+| /Users/ahmed/Documents/pt/pt/lib/models/meal_model.g.dart                                  | Dart               |         51 |          4 |          8 |         63 |
+| /Users/ahmed/Documents/pt/pt/lib/models/saved_meal.dart                                    | Dart               |         68 |          0 |         14 |         82 |
+| /Users/ahmed/Documents/pt/pt/lib/models/saved_meal.g.dart                                  | Dart               |         48 |          4 |          8 |         60 |
+| /Users/ahmed/Documents/pt/pt/lib/models/user_settings.dart                                 | Dart               |        151 |          0 |         17 |        168 |
+| /Users/ahmed/Documents/pt/pt/lib/models/workout_plan.dart                                  | Dart               |         31 |          0 |         10 |         41 |
+| /Users/ahmed/Documents/pt/pt/lib/models/workout_plan.g.dart                                | Dart               |         39 |          4 |          8 |         51 |
+| /Users/ahmed/Documents/pt/pt/lib/models/workout_plan_assignment.dart                       | Dart               |         31 |          0 |         10 |         41 |
+| /Users/ahmed/Documents/pt/pt/lib/models/workout_plan_assignment.g.dart                     | Dart               |         39 |          4 |          8 |         51 |
+| /Users/ahmed/Documents/pt/pt/lib/models/workout_session.dart                               | Dart               |         74 |          0 |         19 |         93 |
+| /Users/ahmed/Documents/pt/pt/lib/models/workout_session.g.dart                             | Dart               |        115 |          4 |         18 |        137 |
+| /Users/ahmed/Documents/pt/pt/lib/pose/angle_filters.dart                                   | Dart               |         75 |          0 |         16 |         91 |
+| /Users/ahmed/Documents/pt/pt/lib/pose/coordinate_translator.dart                           | Dart               |         55 |          0 |          6 |         61 |
+| /Users/ahmed/Documents/pt/pt/lib/pose/pose_comparison.dart                                 | Dart               |        217 |          0 |         38 |        255 |
+| /Users/ahmed/Documents/pt/pt/lib/pose/pose_landmark_detection.dart                         | Dart               |        368 |          0 |         47 |        415 |
+| /Users/ahmed/Documents/pt/pt/lib/pose/rep_analyser.dart                                    | Dart               |        223 |          0 |         34 |        257 |
+| /Users/ahmed/Documents/pt/pt/lib/pose/rep_feedback.dart                                    | Dart               |        521 |          0 |         82 |        603 |
+| /Users/ahmed/Documents/pt/pt/lib/pose/rep_scoring.dart                                     | Dart               |        291 |          0 |         61 |        352 |
+| /Users/ahmed/Documents/pt/pt/lib/pose/rep_templates.dart                                   | Dart               |        294 |          0 |         19 |        313 |
+| /Users/ahmed/Documents/pt/pt/lib/pose/skeleton.dart                                        | Dart               |        134 |          0 |         28 |        162 |
+| /Users/ahmed/Documents/pt/pt/lib/providers/auth_provider.dart                              | Dart               |          9 |          0 |          4 |         13 |
+| /Users/ahmed/Documents/pt/pt/lib/providers/exercise_analytics_provider.dart                | Dart               |        189 |          0 |         24 |        213 |
+| /Users/ahmed/Documents/pt/pt/lib/providers/exercise_provider.dart                          | Dart               |        167 |          0 |         29 |        196 |
+| /Users/ahmed/Documents/pt/pt/lib/providers/nutrition_analytics_provider.dart               | Dart               |         85 |          0 |          9 |         94 |
+| /Users/ahmed/Documents/pt/pt/lib/providers/nutrition_provider.dart                         | Dart               |        136 |          0 |         27 |        163 |
+| /Users/ahmed/Documents/pt/pt/lib/providers/profile_provider.dart                           | Dart               |          6 |          0 |          2 |          8 |
+| /Users/ahmed/Documents/pt/pt/lib/providers/settings_provider.dart                          | Dart               |         85 |          0 |         25 |        110 |
+| /Users/ahmed/Documents/pt/pt/lib/providers/sleep_provider.dart                             | Dart               |         33 |          0 |          5 |         38 |
+| /Users/ahmed/Documents/pt/pt/lib/providers/workout_provider.dart                           | Dart               |         78 |          0 |         13 |         91 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/chat_screen.dart                                  | Dart               |        404 |          0 |         43 |        447 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/dashboard_screen.dart                             | Dart               |        895 |          0 |         87 |        982 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/exercise_analytics_screen.dart                    | Dart               |        326 |          0 |         30 |        356 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/exercise_scoring.dart                             | Dart               |        748 |          8 |        119 |        875 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/exercise_screen.dart                              | Dart               |        536 |          0 |         38 |        574 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/forgot_password.dart                              | Dart               |         63 |          0 |          6 |         69 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/nutrition_analytics_screen.dart                   | Dart               |        175 |          0 |         12 |        187 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/nutrition_screen.dart                             | Dart               |      1,240 |          0 |        142 |      1,382 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/settings_screen.dart                              | Dart               |        397 |          0 |         25 |        422 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/sign_in_screen.dart                               | Dart               |         82 |          0 |          6 |         88 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/sign_up.dart                                      | Dart               |        205 |          0 |         17 |        222 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/workout_editor.dart                               | Dart               |        182 |          0 |         10 |        192 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/workout_session.dart                              | Dart               |        333 |          0 |         37 |        370 |
+| /Users/ahmed/Documents/pt/pt/lib/screens/workout_viewer.dart                               | Dart               |         75 |          0 |          9 |         84 |
+| /Users/ahmed/Documents/pt/pt/lib/services/auth_service.dart                                | Dart               |         26 |          0 |          6 |         32 |
+| /Users/ahmed/Documents/pt/pt/lib/services/chat_gemini.dart                                 | Dart               |        330 |          5 |         38 |        373 |
+| /Users/ahmed/Documents/pt/pt/lib/services/database_service.dart                            | Dart               |         72 |          0 |         17 |         89 |
+| /Users/ahmed/Documents/pt/pt/lib/services/exercises_service.dart                           | Dart               |         52 |          1 |          9 |         62 |
+| /Users/ahmed/Documents/pt/pt/lib/services/firestore_sync.dart                              | Dart               |        384 |          0 |         62 |        446 |
+| /Users/ahmed/Documents/pt/pt/lib/services/nutrition_service.dart                           | Dart               |        101 |          0 |         16 |        117 |
+| /Users/ahmed/Documents/pt/pt/lib/services/profile_service.dart                             | Dart               |         23 |          0 |          7 |         30 |
+| /Users/ahmed/Documents/pt/pt/lib/services/saved_meals_service.dart                         | Dart               |         25 |          0 |          9 |         34 |
+| /Users/ahmed/Documents/pt/pt/linux/CMakeLists.txt                                          | CMake              |        104 |          0 |         25 |        129 |
+| /Users/ahmed/Documents/pt/pt/linux/flutter/CMakeLists.txt                                  | CMake              |         79 |          0 |         10 |         89 |
+| /Users/ahmed/Documents/pt/pt/linux/runner/CMakeLists.txt                                   | CMake              |         21 |          0 |          6 |         27 |
+| /Users/ahmed/Documents/pt/pt/linux/runner/main.cc                                          | C++                |          5 |          0 |          2 |          7 |
+| /Users/ahmed/Documents/pt/pt/linux/runner/my_application.cc                                | C++                |         83 |         21 |         27 |        131 |
+| /Users/ahmed/Documents/pt/pt/linux/runner/my_application.h                                 | C++                |          7 |          7 |          5 |         19 |
+| /Users/ahmed/Documents/pt/pt/macos/Podfile                                                 | Ruby               |         32 |          1 |         10 |         43 |
+| /Users/ahmed/Documents/pt/pt/macos/Runner/AppDelegate.swift                                | Swift              |         11 |          0 |          3 |         14 |
+| /Users/ahmed/Documents/pt/pt/macos/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json | JSON               |         68 |          0 |          1 |         69 |
+| /Users/ahmed/Documents/pt/pt/macos/Runner/Base.lproj/MainMenu.xib                          | XML                |        343 |          0 |          1 |        344 |
+| /Users/ahmed/Documents/pt/pt/macos/Runner/MainFlutterWindow.swift                          | Swift              |         12 |          0 |          4 |         16 |
+| /Users/ahmed/Documents/pt/pt/macos/RunnerTests/RunnerTests.swift                           | Swift              |          7 |          2 |          4 |         13 |
+| /Users/ahmed/Documents/pt/pt/package-lock.json                                             | JSON               |      4,028 |          0 |          1 |      4,029 |
+| /Users/ahmed/Documents/pt/pt/package.json                                                  | JSON               |          6 |          0 |          1 |          7 |
+| /Users/ahmed/Documents/pt/pt/pt.iml                                                        | XML                |         17 |          0 |          1 |         18 |
+| /Users/ahmed/Documents/pt/pt/pubspec.yaml                                                  | YAML               |         43 |          0 |          5 |         48 |
+| /Users/ahmed/Documents/pt/pt/test/widget_test.dart                                         | Dart               |         14 |         10 |          7 |         31 |
+| /Users/ahmed/Documents/pt/pt/web/index.html                                                | HTML               |         19 |         15 |          5 |         39 |
+| /Users/ahmed/Documents/pt/pt/web/manifest.json                                             | JSON               |         35 |          0 |          1 |         36 |
+| /Users/ahmed/Documents/pt/pt/windows/CMakeLists.txt                                        | CMake              |         89 |          0 |         20 |        109 |
+| /Users/ahmed/Documents/pt/pt/windows/flutter/CMakeLists.txt                                | CMake              |         98 |          0 |         12 |        110 |
+| /Users/ahmed/Documents/pt/pt/windows/runner/CMakeLists.txt                                 | CMake              |         34 |          0 |          7 |         41 |
+| /Users/ahmed/Documents/pt/pt/windows/runner/flutter_window.cpp                             | C++                |         49 |          7 |         16 |         72 |
+| /Users/ahmed/Documents/pt/pt/windows/runner/flutter_window.h                               | C++                |         20 |          5 |          9 |         34 |
+| /Users/ahmed/Documents/pt/pt/windows/runner/main.cpp                                       | C++                |         30 |          4 |         10 |         44 |
+| /Users/ahmed/Documents/pt/pt/windows/runner/resource.h                                     | C++                |          9 |          6 |          2 |         17 |
+| /Users/ahmed/Documents/pt/pt/windows/runner/utils.cpp                                      | C++                |         54 |          2 |         10 |         66 |
+| /Users/ahmed/Documents/pt/pt/windows/runner/utils.h                                        | C++                |          8 |          6 |          6 |         20 |
+| /Users/ahmed/Documents/pt/pt/windows/runner/win32_window.cpp                               | C++                |        210 |         24 |         55 |        289 |
+| /Users/ahmed/Documents/pt/pt/windows/runner/win32_window.h                                 | C++                |         48 |         31 |         24 |        103 |
+| Total                                                                                      |                    |     27,227 |        270 |      1,819 |     29,316 |
++--------------------------------------------------------------------------------------------+--------------------+------------+------------+------------+------------+

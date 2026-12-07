@@ -14,7 +14,8 @@ import '/pose/rep_feedback.dart';
 
 const bool kMirrorFrontCameraPreview = true;
 class ExerciseScoringCameraPage extends StatefulWidget {
-  const ExerciseScoringCameraPage({super.key});
+  const ExerciseScoringCameraPage({super.key, this.initialExerciseId});
+  final String? initialExerciseId;
 
   @override
   State<ExerciseScoringCameraPage> createState() =>
@@ -24,6 +25,7 @@ class ExerciseScoringCameraPage extends StatefulWidget {
 class _ExerciseScoringCameraPageState extends State<ExerciseScoringCameraPage>
     with WidgetsBindingObserver {
       CameraController? _controller;
+      String? _cameraError;
       List<CameraDescription> _cameras = [];
       int _cameraIndex = 0;
       List<RepFeedback> _feedbackHistory = [];
@@ -63,7 +65,9 @@ class _ExerciseScoringCameraPageState extends State<ExerciseScoringCameraPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    _exercise = BuiltInExerciseCatalog.all().first;
+    _exercise = widget.initialExerciseId == null
+        ? BuiltInExerciseCatalog.all().first
+        : BuiltInExerciseCatalog.byId(widget.initialExerciseId!);
     _repAnalyser = RepAnalyser(_exercise);
 
     _poseDetector = PoseDetector(
@@ -74,11 +78,19 @@ class _ExerciseScoringCameraPageState extends State<ExerciseScoringCameraPage>
   }
 
   Future<void> _init() async {
-    _cameras = await availableCameras();
-    final backIndex =
-        _cameras.indexWhere((c) => c.lensDirection == CameraLensDirection.back);
-    _cameraIndex = backIndex >= 0 ? backIndex : 0;
-    await _startCamera();
+    try {
+      _cameras = await availableCameras();
+      if (!mounted) return;
+      if (_cameras.isEmpty) {
+        setState(() => _cameraError = 'No camera available for form scoring.');
+        return;
+      }
+      final backIndex = _cameras.indexWhere((c) => c.lensDirection == CameraLensDirection.back);
+      _cameraIndex = backIndex >= 0 ? backIndex : 0;
+      await _startCamera();
+    } catch (e) {
+      if (mounted) setState(() => _cameraError = 'Couldn’t start the camera: $e');
+    }
   }
 
   Future<void> _startCamera() async {
@@ -93,6 +105,7 @@ class _ExerciseScoringCameraPageState extends State<ExerciseScoringCameraPage>
 
     _controller = controller;
     await controller.initialize();
+    if (!mounted || !identical(_controller, controller)) return;
     await controller.startImageStream(_processCameraImage);
 
     if (mounted) setState(() {});
@@ -433,7 +446,9 @@ class _ExerciseScoringCameraPageState extends State<ExerciseScoringCameraPage>
           ),
         ],
       ),
-      body: controller == null || !controller.value.isInitialized
+      body: _cameraError != null
+          ? Center(child: Text(_cameraError!, textAlign: TextAlign.center))
+          : controller == null || !controller.value.isInitialized
           ? const Center(child: CircularProgressIndicator())
           : Stack(
               fit: StackFit.expand,

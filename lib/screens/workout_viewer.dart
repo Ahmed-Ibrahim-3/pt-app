@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive/hive.dart';
 
 import '/providers/workout_provider.dart';
 import '/providers/exercise_provider.dart';
-import '/models/workout_plan.dart';
 
 class WorkoutSummaryPage extends ConsumerWidget {
   const WorkoutSummaryPage({
@@ -18,13 +16,13 @@ class WorkoutSummaryPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final planBox = Hive.box<ExercisePlan>(ExerciseHive.plansBox);
-    final title = planBox.get(planKey)?.name ?? 'Unknown';
+    final plans = ref.watch(plansStreamProvider).value;
+    final title = plans?.where((plan) => plan.key == planKey).firstOrNull?.name ?? 'Workout';
 
     final prettyDate =
         '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-    final sessionAsync = ref.watch(sessionForDayProvider(date));
+    final sessionAsync = ref.watch(workoutSessionForDayProvider(date));
 
     return Scaffold(
       appBar: AppBar(title: Text('$title • $prettyDate')),
@@ -63,7 +61,7 @@ class WorkoutSummaryPage extends ConsumerWidget {
                             const SizedBox(width: 12),
                             Text('${sets[s].reps} reps'),
                             const SizedBox(width: 12),
-                            Text('${sets[s].weight.toStringAsFixed(1)} kg'),
+                            Text('${sets[s].weight} kg'),
                             const Spacer(),
                             if (sets[s].done) const Icon(Icons.check_circle, size: 18),
                           ],

@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
 
-const _primaryModel = 'gemini-2.0-flash';
-const _fallbackModel = 'gemini-2.5-flash';
+const _primaryModel = '	gemini-3.1-flash-lite-preview';
+const _fallbackModel = 'gemini-flash-latest';
 
 class Ingredient {
   final String name;

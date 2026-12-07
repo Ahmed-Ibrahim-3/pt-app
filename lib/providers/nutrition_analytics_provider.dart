@@ -1,93 +1,120 @@
-import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:collection/collection.dart';
 import '/models/meal_model.dart';
+import '/models/user_settings.dart';
 import '/providers/nutrition_provider.dart';
 
-enum AnalyticsRange { week, month, year }
+enum AnalyticsRange {
+  week(7),
+  month(30),
+  year(365);
 
-DateTime _floorDate(DateTime d) => DateTime(d.year, d.month, d.day);
+  const AnalyticsRange(this.days);
+  final int days;
+}
 
-extension _D on DateTime {
-  String get ymd => '${year.toString().padLeft(4, '0')}-'
-      '${month.toString().padLeft(2, '0')}-'
-      '${day.toString().padLeft(2, '0')}';
+enum NutritionMetric {
+  calories('Calories', 'kcal'),
+  protein('Protein', 'g'),
+  carbs('Carbs', 'g'),
+  fat('Fat', 'g');
+
+  const NutritionMetric(this.label, this.unit);
+  final String label, unit;
+
+  int target(MacroTargets targets) => switch (this) {
+    calories => targets.calories,
+    protein => targets.proteinG,
+    carbs => targets.carbsG,
+    fat => targets.fatG,
+  };
+
+  double intake(NutritionDailyTotals day) => switch (this) {
+    calories => day.calories,
+    protein => day.protein,
+    carbs => day.carbs,
+    fat => day.fat,
+  };
 }
 
 class NutritionDailyTotals {
   final DateTime day;
+  final int mealCount;
   final double calories, protein, carbs, fat;
-  NutritionDailyTotals({
-    required this.day,
-    required this.calories,
-    required this.protein,
-    required this.carbs,
-    required this.fat,
+
+  const NutritionDailyTotals(
+    this.day, {
+    this.mealCount = 0,
+    this.calories = 0,
+    this.protein = 0,
+    this.carbs = 0,
+    this.fat = 0,
   });
-}
 
-class NutritionAverages {
-  final int daysCounted;
-  final double avgCalories, avgProtein, avgCarbs, avgFat;
-  NutritionAverages({
-    required this.daysCounted,
-    required this.avgCalories,
-    required this.avgProtein,
-    required this.avgCarbs,
-    required this.avgFat,
-  });
-}
-
-DateTime _rangeStart(AnalyticsRange r) {
-  final now = DateTime.now();
-  switch (r) {
-    case AnalyticsRange.week:
-      return _floorDate(now).subtract(const Duration(days: 6));
-    case AnalyticsRange.month:
-      return _floorDate(now).subtract(const Duration(days: 29));
-    case AnalyticsRange.year:
-      return _floorDate(now).subtract(const Duration(days: 364));
-  }
-}
-
-final nutritionDailyTotalsProvider =
-    StreamProvider.family<List<NutritionDailyTotals>, AnalyticsRange>((ref, range) async* {
-  final db = await ref.watch(readyMealDbProvider.future);
-  await for (final meals in db.watchAllMeals()) {
-    final start = _rangeStart(range);
-    final end = _floorDate(DateTime.now());
-    final buckets = <String, List<Meal>>{};
-    for (final m in meals) {
-      final d = _floorDate(m.loggedAt);
-      if (d.isBefore(start) || d.isAfter(end)) continue;
-      (buckets[d.ymd] ??= <Meal>[]).add(m);
-    }
-    final days = <NutritionDailyTotals>[];
-    for (DateTime d = start; !d.isAfter(end); d = d.add(const Duration(days: 1))) {
-      final list = buckets[d.ymd] ?? const <Meal>[];
-      final cals = list.fold<double>(0, (a, m) => a + (m.calories));
-      final p = list.fold<double>(0, (a, m) => a + (m.protein));
-      final c = list.fold<double>(0, (a, m) => a + (m.carbs));
-      final f = list.fold<double>(0, (a, m) => a + (m.fat));
-      days.add(NutritionDailyTotals(day: d, calories: cals, protein: p, carbs: c, fat: f));
-    }
-    yield days;
-  }
-});
-
-final nutritionAveragesProvider =
-    Provider.family<NutritionAverages, List<NutritionDailyTotals>>((ref, daily) {
-  final logged = daily.where((d) => d.calories > 0.0).toList();
-  if (logged.isEmpty) {
-    return NutritionAverages(daysCounted: 0, avgCalories: 0, avgProtein: 0, avgCarbs: 0, avgFat: 0);
-  }
-  double mean(num Function(NutritionDailyTotals d) sumGetter) =>
-      logged.map(sumGetter).sum / math.max(1, logged.length);
-  return NutritionAverages(
-    daysCounted: logged.length,
-    avgCalories: mean((d) => d.calories),
-    avgProtein: mean((d) => d.protein),
-    avgCarbs: mean((d) => d.carbs),
-    avgFat: mean((d) => d.fat),
+  NutritionDailyTotals add(Meal m) => NutritionDailyTotals(
+    day,
+    mealCount: mealCount + 1,
+    calories: calories + m.calories,
+    protein: protein + m.protein,
+    carbs: carbs + m.carbs,
+    fat: fat + m.fat,
   );
-});
+}
+
+// Build local calendar dates explicitly so a clock change cannot skip a day.
+List<NutritionDailyTotals> dailyNutritionTotals(
+  List<Meal> meals,
+  AnalyticsRange range,
+  DateTime today,
+) {
+  final days = <DateTime, NutritionDailyTotals>{};
+  for (var offset = 1 - range.days; offset <= 0; offset++) {
+    final date = DateTime(today.year, today.month, today.day + offset);
+    days[date] = NutritionDailyTotals(date);
+  }
+  for (final meal in meals) {
+    final local = meal.loggedAt.toLocal();
+    final key = DateTime(local.year, local.month, local.day);
+    final day = days[key];
+    if (day != null) days[key] = day.add(meal);
+  }
+  return days.values.toList(growable: false);
+}
+
+final nutritionDailyTotalsProvider = StreamProvider.autoDispose
+    .family<List<NutritionDailyTotals>, AnalyticsRange>((ref, range) async* {
+      final db = await ref.watch(readyMealDbProvider.future);
+      yield* db.watchAllMeals().map(
+        (meals) => dailyNutritionTotals(meals, range, DateTime.now()),
+      );
+    });
+
+class TargetComparison {
+  static const tolerancePercent = 10;
+  static double lower(int target) => target * (100 - tolerancePercent) / 100;
+  static double upper(int target) => target * (100 + tolerancePercent) / 100;
+
+  int below = 0, within = 0, above = 0;
+  NutritionDailyTotals? lowest, highest;
+  int get logged => below + within + above;
+
+  TargetComparison(
+    List<NutritionDailyTotals> days,
+    NutritionMetric metric,
+    int target,
+  ) {
+    // The last bucket is today. Its running total belongs in the chart only.
+    for (final day in days.take(days.isEmpty ? 0 : days.length - 1)) {
+      if (day.mealCount == 0 || target <= 0) continue;
+      final value = metric.intake(day);
+      if (value < lower(target)) {
+        below++;
+        if (lowest == null || value < metric.intake(lowest!)) lowest = day;
+      } else if (value > upper(target)) {
+        above++;
+        if (highest == null || value > metric.intake(highest!)) highest = day;
+      } else {
+        within++;
+      }
+    }
+  }
+}

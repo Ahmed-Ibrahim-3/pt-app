@@ -33,6 +33,7 @@ class MealController extends AsyncNotifier<void> {
       state = const AsyncData(null);
     } catch (e, st) {
       state = AsyncError(e, st);
+      rethrow;
     }
     await ref.read(firestoreSyncProvider).pushMealsNow();
   }
@@ -50,6 +51,11 @@ class MealController extends AsyncNotifier<void> {
 }
 final mealControllerProvider =
     AsyncNotifierProvider<MealController, void>(() => MealController());
+
+final mealsForDayProvider = StreamProvider.autoDispose.family<List<Meal>, DateTime>((ref, day) async* {
+  final db = await ref.watch(readyMealDbProvider.future);
+  yield* db.watchMealsForDay(day);
+});
 
 final mealsForTodayProvider = StreamProvider.autoDispose<List<Meal>>((ref) async* {
   final db = await ref.watch(readyMealDbProvider.future);
@@ -79,7 +85,7 @@ final foodDetailsProvider =
 
 final readySavedMealsDbProvider =
     FutureProvider<SavedMealsDatabaseService>((ref) async {
-  final db = ref.read(savedMealsDbProvider);
+  final db = ref.watch(savedMealsDbProvider);
   await db.init();
   return db;
 });
@@ -120,10 +126,16 @@ class SavedMealController extends AsyncNotifier<void> {
 final savedMealControllerProvider =
     AsyncNotifierProvider<SavedMealController, void>(() => SavedMealController());
 
-final savedMealsDbProvider = Provider<SavedMealsDatabaseService>((ref) => SavedMealsDatabaseService());
+final savedMealsDbProvider = Provider<SavedMealsDatabaseService>((ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return SavedMealsDatabaseService(null);
+  final sync = ref.watch(firestoreSyncProvider);
+  return SavedMealsDatabaseService(uid,
+      onChanged: (id, meal) => sync.queueSavedMealChange(uid, id, meal));
+});
 
 final initSavedMealsProvider = FutureProvider<void>((ref) async {
-  final db = ref.read(savedMealsDbProvider);
+  final db = ref.watch(savedMealsDbProvider);
   await db.init();
 });
 
@@ -138,7 +150,7 @@ final savedMealsListProvider = Provider<List<SavedMeal>>((ref) {
 });
 
 final savedMealsActionsProvider = Provider((ref) {
-  final savedDb = ref.read(savedMealsDbProvider);
+  final savedDb = ref.watch(savedMealsDbProvider);
   final mealDb = ref.read(mealDbProvider);
   return _SavedMealsActions(savedDb: savedDb, mealDb: mealDb, ref: ref);
 });
@@ -151,6 +163,7 @@ class _SavedMealsActions {
 
   Future<void> saveMealTemplate(Meal meal, {String? nameOverride}) async {
     final s = SavedMeal.fromMeal(meal, overrideName: nameOverride);
+    await savedDb.init();
     await savedDb.upsert(s);
   }
 

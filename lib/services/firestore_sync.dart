@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show FlutterError, FlutterErrorDetails, mapEquals;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,9 +40,7 @@ class FirestoreSync {
   StreamSubscription? _plansSub;
   StreamSubscription? _assignSub;
   StreamSubscription? _mealsSub;
-  StreamSubscription? _sessionsSub;
 
-  StreamSubscription<List<SavedMeal>>? _savedMealsLocalSub;
   StreamSubscription? _savedMealsRemoteSub;
 
   String? get _uid => _auth.currentUser?.uid;
@@ -56,14 +55,10 @@ class FirestoreSync {
       _userDoc.collection('meals');
   CollectionReference<Map<String, dynamic>> get _savedMealsCol =>
       _userDoc.collection('savedMeals');
-  CollectionReference<Map<String, dynamic>> get _sessionsCol =>
-    _userDoc.collection('sessions');
 
   String get _plansBoxName => ExerciseHive.plansBoxFor(_uid);
   String get _assignBoxName => ExerciseHive.assignmentsBoxFor(_uid); 
-  String get _sessionsBoxName => ExerciseHive.sessionsBoxFor(_uid); 
   String get _mealsBoxName => 'meals_box_${_uid ?? 'anon'}';
-  final _savedMealsDb = SavedMealsDatabaseService();
 
   Future<Box<T>> _ensureOpen<T>(String name) async {
     if (Hive.isBoxOpen(name)) return Hive.box<T>(name);
@@ -72,58 +67,37 @@ class FirestoreSync {
 
   Future<void> onAuthChange({String? previousUid, String? currentUid}) async {
     await _cancelMirrors();
-
-    await _savedMealsDb.init();
   }
 
   Future<void> startMirrors() async {
     if (_uid == null) return;
 
-    await _savedMealsDb.init();
+    final savedDb = SavedMealsDatabaseService(_uid);
+    final savedCol = _savedMealsCol;
+    await savedDb.init();
 
     final plansBox = await _ensureOpen<ExercisePlan>(_plansBoxName);
     final assignBox = await _ensureOpen<PlanAssignment>(_assignBoxName);
     final mealsBox = await _ensureOpen<Meal>(_mealsBoxName);
-    Box<WorkoutSession>? sessionsBox;
-    try {
-      sessionsBox = await _ensureOpen<WorkoutSession>(_sessionsBoxName);
-    } catch (_) {
-      sessionsBox = null;
-    }
-
     await _cancelMirrors();
 
     _plansSub = plansBox.watch().listen((_) => pushPlansNow());
     _assignSub = assignBox.watch().listen((_) => pushAssignmentsNow());
     _mealsSub = mealsBox.watch().listen((_) => pushMealsNow());
-    if (sessionsBox != null) {
-      _sessionsSub = sessionsBox.watch().listen((_) => pushSessionsNow());
-    }
-
-    _savedMealsLocalSub = _savedMealsDb.watchAll().listen((list) async {
-      if (_inRefresh) return;
-      final batch = _db.batch();
-      final remote = await _savedMealsCol.get();
-      final remoteIds = remote.docs.map((d) => d.id).toSet();
-      final localIds = list.map((e) => e.id).toSet();
-
-      for (final s in list) {
-        batch.set(_savedMealsCol.doc(s.id), s.toMap(), SetOptions(merge: true));
+    _savedMealsRemoteSub = savedCol.snapshots().asyncMap((snap) async {
+      for (final change in snap.docChanges) {
+        final id = change.doc.id;
+        final local = await savedDb.getById(id);
+        if (change.type == DocumentChangeType.removed) {
+          if (local != null) await savedDb.delete(id);
+        } else {
+          final meal = SavedMeal.fromMap({...change.doc.data()!, 'id': id});
+          if (!mapEquals(local?.toMap(), meal.toMap())) {
+            await savedDb.upsert(meal);
+          }
+        }
       }
-      for (final rid in remoteIds.difference(localIds)) {
-        batch.delete(_savedMealsCol.doc(rid));
-      }
-      await batch.commit();
-    });
-
-    _savedMealsRemoteSub = _savedMealsCol.snapshots().listen((snap) async {
-      if (_inRefresh) return;
-      for (final doc in snap.docs) {
-        final data = doc.data();
-        final s = SavedMeal.fromMap({...data, 'id': doc.id});
-        await _savedMealsDb.upsert(s);
-      }
-    });
+    }).listen((_) {});
 
     await pushAllNow();
   }
@@ -132,16 +106,28 @@ class FirestoreSync {
     await _plansSub?.cancel();
     await _assignSub?.cancel();
     await _mealsSub?.cancel();
-    await _sessionsSub?.cancel();
-    await _savedMealsLocalSub?.cancel();
     await _savedMealsRemoteSub?.cancel();
 
     _plansSub = null;
     _assignSub = null;
     _mealsSub = null;
-    _sessionsSub = null;
-    _savedMealsLocalSub = null;
     _savedMealsRemoteSub = null;
+  }
+
+  // Firestore queues these individual writes offline. A local save can finish
+  // immediately and does not depend on the sign-in refresh installing a listener.
+  void queueSavedMealChange(String uid, String id, SavedMeal? meal) {
+    final doc = _db.collection('users').doc(uid).collection('savedMeals').doc(id);
+    final write = meal == null
+        ? doc.delete()
+        : doc.set(meal.toMap(), SetOptions(merge: true));
+    unawaited(write.catchError((Object error, StackTrace stack) {
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'saved meal sync',
+      ));
+    }));
   }
 
   Future<void> pushSettingsNow() async {
@@ -247,72 +233,64 @@ class FirestoreSync {
     await batch.commit();
   }
 
-  Future<void> pushSessionsNow() async {
-    if (_uid == null || _inRefresh) return;
-    final box = await _ensureOpen<WorkoutSession>(_sessionsBoxName);
-
-    final remote = await _sessionsCol.get();
-    final remoteIds = remote.docs.map((d) => d.id).toSet();
-    final localIds = <String>{};
-
-    final batch = _db.batch();
-
-    for (final key in box.keys) {
-      final id = key.toString();
-      final s = box.get(key);
-      if (s == null) continue;
-      localIds.add(id);
-
-      final entries = [
-        for (final e in s.entries)
-          {
-            'exerciseId': e.exerciseStableId,
-            'sets': [
-              for (final set in e.sets)
-                {
-                  'reps': set.reps,
-                  'weight': set.weight,
-                  'done': set.done,
-                }
-            ],
-          }
-      ];
-
-      batch.set(_sessionsCol.doc(id), {
-        'date': Timestamp.fromDate(s.date),
-        'planKey': s.planKey,
-        'entries': entries,
-        'startedAt': Timestamp.fromDate(s.startedAt),
-        'finishedAt': s.finishedAt != null ? Timestamp.fromDate(s.finishedAt!) : null,
-        'completed': s.completed,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    }
-
-    for (final rid in remoteIds.difference(localIds)) {
-      batch.delete(_sessionsCol.doc(rid));
-    }
-
-    await batch.commit();
+  void queueWorkoutSession(String uid, String key, WorkoutSession session) {
+    final doc = _db.collection('users').doc(uid).collection('sessions').doc(key);
+    final write = doc.set({
+      ...session.toMap(),
+      'date': Timestamp.fromDate(session.date),
+      'startedAt': Timestamp.fromDate(session.startedAt),
+      'createdAt': Timestamp.fromDate(session.startedAt),
+      'finishedAt': session.finishedAt == null ? null : Timestamp.fromDate(session.finishedAt!),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    unawaited(write.catchError((Object error, StackTrace stack) {
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: error, stack: stack, library: 'workout session sync',
+      ));
+    }));
   }
-
 
   Future<void> pushAllNow() async {
     if (_uid == null) return;
 
     await pushSettingsNow();
 
-    for (final s in _savedMealsDb.getAll()) {
-      await _savedMealsCol.doc(s.id).set(s.toMap(), SetOptions(merge: true));
-    }
-
     await Future.wait([
       pushPlansNow(),
       pushAssignmentsNow(),
       pushMealsNow(),
-      pushSessionsNow()
     ]);
+  }
+
+  Future<void> restoreWorkoutSessions(String uid, Box<WorkoutSession> box) async {
+    final collection = _db.collection('users').doc(uid).collection('sessions');
+    // A user may already be logging a set while the sign-in fetch is in flight.
+    final changed = <dynamic>{};
+    final changes = box.watch().listen((event) => changed.add(event.key));
+    try {
+      final snapshot = await collection.get();
+      for (final doc in snapshot.docs) {
+        if (changed.contains(doc.id)) continue;
+        final data = doc.data();
+        final date = (data['date'] as Timestamp?)?.toDate() ?? DateTime.tryParse(doc.id);
+        if (date == null) continue;
+        final session = WorkoutSession.fromMap({
+          ...data,
+          'date': date.toIso8601String(),
+          'startedAt': (data['startedAt'] as Timestamp?)?.toDate().toIso8601String(),
+          'finishedAt': (data['finishedAt'] as Timestamp?)?.toDate().toIso8601String(),
+          'entries': data['entries'] ?? [],
+        });
+        await box.put(doc.id, session);
+      }
+    } on FirebaseException catch (error, stack) {
+      // Local sessions remain available if the network or cloud rules prevent a fetch.
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: error, stack: stack, library: 'workout history sync',
+      ));
+    } finally {
+      await changes.cancel();
+    }
   }
 
   Future<void> refreshFromCloud() async {
@@ -393,51 +371,9 @@ class FirestoreSync {
         await mealsBox.put(m.id, m);
       }
 
-      await _savedMealsDb.init();
-      final savedSnap = await _savedMealsCol.get();
-      for (final d in savedSnap.docs) {
-        final s = SavedMeal.fromMap({...d.data(), 'id': d.id});
-        await _savedMealsDb.upsert(s);
-      }
     } finally {
       _inRefresh = false;
       await startMirrors();
-    }
-
-    final sessionsBox = await _ensureOpen<WorkoutSession>(_sessionsBoxName);
-    await sessionsBox.clear();
-    final sessions = await _sessionsCol.get();
-    for (final d in sessions.docs) {
-      final data = d.data();
-
-      final entries = <WorkoutEntry>[];
-      final rawEntries = (data['entries'] as List?) ?? const [];
-      for (final e in rawEntries) {
-        final sets = <SetEntry>[];
-        final rawSets = (e['sets'] as List?) ?? const [];
-        for (final s in rawSets) {
-          sets.add(SetEntry(
-            reps: (s['reps'] as num?)?.toInt() ?? 0,
-            weight: (s['weight'] as num?)?.toDouble() ?? 0.0,
-            done: (s['done'] as bool?) ?? false,
-          ));
-        }
-        entries.add(WorkoutEntry(
-          exerciseStableId: (e['exerciseId'] as String?) ?? '',
-          sets: sets,
-        ));
-      }
-
-      final session = WorkoutSession(
-        date: (data['date'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        planKey: (data['planKey'] as num?)?.toInt() ?? 0,
-        entries: entries,
-        startedAt: (data['startedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        finishedAt: (data['finishedAt'] as Timestamp?)?.toDate(),
-        completed: (data['completed'] as bool?) ?? false,
-      );
-
-      await sessionsBox.put(d.id, session);
     }
   }
 }

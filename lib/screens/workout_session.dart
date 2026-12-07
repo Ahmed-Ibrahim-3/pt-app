@@ -7,6 +7,8 @@ import '/models/workout_session.dart';
 import '/providers/exercise_provider.dart';
 import '/providers/workout_provider.dart';
 import '/providers/settings_provider.dart';
+import '/pose/rep_templates.dart';
+import 'exercise_scoring.dart';
 
 class WorkoutSessionPage extends ConsumerStatefulWidget {
   const WorkoutSessionPage({super.key, required this.date, required this.planKey});
@@ -20,6 +22,8 @@ class WorkoutSessionPage extends ConsumerStatefulWidget {
 class _WorkoutSessionPageState extends ConsumerState<WorkoutSessionPage> {
   WorkoutSession? _session;
   ExercisePlan? _plan;
+  late WorkoutSessionRepo _repo;
+  Object? _loadError;
 
   final _completedAtCtrl = TextEditingController();
   bool _seededCompletedAt = false;
@@ -37,32 +41,32 @@ class _WorkoutSessionPageState extends ConsumerState<WorkoutSessionPage> {
   }
 
   Future<void> _bootstrap() async {
-    final plans = ref.read(plansStreamProvider).value ?? [];
-    final p = plans.firstWhere(
-      (e) => e.key == widget.planKey,
-      orElse: () => ExercisePlan(name: 'Unknown', exerciseIds: const [], createdAt: DateTime.now()),
-    );
-    final repo = ref.read(workoutSessionRepoProvider);
-    final s = await repo.startOrResume(
-      dateLocal: widget.date,
-      planKey: widget.planKey,
-      exerciseStableIds: p.exerciseIds,
-    );
-    setState(() {
-      _plan = p;
-      _session = s;
-    });
+    try {
+      final repository = ref.read(workoutSessionRepoProvider.future);
+      final plans = await ref.read(plansStreamProvider.future);
+      final plan = plans.where((p) => p.key == widget.planKey).firstOrNull;
+      if (plan == null) throw StateError('This workout plan is no longer available.');
+      _repo = await repository;
+      if (!mounted) return;
+      final session = await _repo.startOrResume(
+        dateLocal: widget.date, planKey: widget.planKey, exerciseStableIds: plan.exerciseIds,
+      );
+      if (!mounted) return;
+      setState(() { _plan = plan; _session = session; });
+    } catch (error) {
+      if (mounted) setState(() => _loadError = error);
+    }
   }
 
   Future<void> _finish() async {
-    final sessions = ref.read(workoutSessionRepoProvider);
+    final assignments = ref.read(assignmentRepoProvider);
     final locationText = _completedAtCtrl.text.trim();
-    await ref.read(assignmentRepoProvider).setLocation(
+    await assignments.setLocation(
       widget.date,
        locationText.isNotEmpty ? locationText : null
       );
-    await sessions.complete(widget.date);
-    await ref.read(assignmentRepoProvider).setCompleted(widget.date, true);
+    await _repo.complete(widget.date);
+    await assignments.setCompleted(widget.date, true);
     if (mounted) Navigator.pop(context);
   }
 
@@ -71,6 +75,9 @@ class _WorkoutSessionPageState extends ConsumerState<WorkoutSessionPage> {
     final ses = _session;
     final plan = _plan;
 
+    if (_loadError != null) {
+      return Scaffold(appBar: AppBar(title: const Text('Workout')), body: Center(child: Text('Couldn’t load workout: $_loadError')));
+    }
     if (ses == null || plan == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -110,8 +117,8 @@ class _WorkoutSessionPageState extends ConsumerState<WorkoutSessionPage> {
             entry: entry,
             onChanged: (updated) async {
               ses.entries[i] = updated;
-              await ref.read(workoutSessionRepoProvider).save(ses);
-              setState(() {});
+              await _repo.save(ses);
+              if (mounted) setState(() {});
             },
             onInfo: () => _showInstructionsSheet(context, exName, entry.exerciseStableId),
           );
@@ -242,6 +249,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
 
   @override
   Widget build(BuildContext context) {
+    final scoringId = BuiltInExerciseCatalog.forWorkoutName(widget.name);
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Padding(
@@ -264,6 +272,14 @@ class _ExerciseCardState extends State<_ExerciseCard> {
             const SizedBox(height: 8),
 
             if (!_local.done) ...[
+              if (scoringId != null)
+                TextButton.icon(
+                  icon: const Icon(Icons.video_camera_front_outlined),
+                  label: const Text('Check form'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ExerciseScoringCameraPage(initialExerciseId: scoringId),
+                  )),
+                ),
               ...List.generate(_local.sets.length, (i) {
                 final s = _local.sets[i];
                 final done = s.done == true;
@@ -276,8 +292,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                       Text('Set ${i + 1}', style: TextStyle(decoration: strike)),
                       const SizedBox(width: 12),
 
-                      SizedBox(
-                        width: 80,
+                      Expanded(
                         child: TextFormField(
                           initialValue: s.reps == 0 ? '' : s.reps.toString(),
                           decoration: const InputDecoration(
@@ -299,10 +314,9 @@ class _ExerciseCardState extends State<_ExerciseCard> {
 
                       const SizedBox(width: 12),
 
-                      SizedBox(
-                        width: 110,
+                      Expanded(
                         child: TextFormField(
-                          initialValue: s.weight == 0 ? '' : s.weight.toStringAsFixed(1),
+                          initialValue: s.weight == 0 && s.reps == 0 ? '' : s.weight.toString(),
                           decoration: const InputDecoration(
                             labelText: 'Weight (kg)',
                             isDense: true,

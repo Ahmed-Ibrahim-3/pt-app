@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pt/screens/exercise_scoring.dart';
+import 'exercise_scoring.dart';
+import '../widgets/week_selector.dart';
+import 'package:hive/hive.dart';
+import '/models/workout_session.dart';
+import '/providers/workout_provider.dart';
 
 import '/providers/exercise_provider.dart';
 
@@ -13,14 +17,6 @@ import 'exercise_analytics_screen.dart';
 
 const int kRestPlanKey = -1;
 enum _WorkoutsMenu { edit, delete }
-
-DateTime _mondayOfWeek(DateTime local) {
-  final diff = local.weekday - DateTime.monday;
-  return DateTime(local.year, local.month, local.day).subtract(Duration(days: diff));
-}
-
-String _dowShort(DateTime d) =>
-    const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday - 1];
 
 String _parseNameFromStableId(String stableId) {
   final parts = stableId.split('|');
@@ -36,7 +32,6 @@ class ExerciseScreen extends ConsumerStatefulWidget {
 class _ExerciseScreenState extends ConsumerState<ExerciseScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tab;
-  late DateTime _anchorMonday;
   late DateTime _selectedDay;
 
   @override
@@ -44,7 +39,6 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen>
     super.initState();
     _tab = TabController(length: 2, vsync: this);
     final now = DateTime.now();
-    _anchorMonday = _mondayOfWeek(now);
     _selectedDay = DateTime(now.year, now.month, now.day);
   }
 
@@ -93,13 +87,64 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen>
     setState(() {});
   }
 
+  bool _recovering = false;
+
+  Widget _recoverPreviousSessions(List<ExercisePlan> plans) {
+    if (!Hive.isBoxOpen(ExerciseHive.sessionsBox) || plans.isEmpty) return const SizedBox.shrink();
+    final legacy = Hive.box<WorkoutSession>(ExerciseHive.sessionsBox);
+    if (legacy.isEmpty) return const SizedBox.shrink();
+    final repo = ref.watch(workoutSessionRepoProvider).value;
+    if (repo == null) return const SizedBox.shrink();
+    final assignments = ref.watch(assignmentRepoProvider).box;
+    final matches = repo.recoverableSessions(legacy, assignments, plans);
+    if (matches.isEmpty) return const SizedBox.shrink();
+    return TextButton.icon(
+      icon: const Icon(Icons.history),
+      label: const Text('Recover previous workout logs'),
+      onPressed: _recovering ? null : () async {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Recover previous workout logs?'),
+            content: Text('${matches.length} older workout log(s) on this device match dates and exercises '
+              'in your schedule. Earlier versions saved them without an account ID. '
+              'Move them into this account only if they are yours.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Move logs')),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true || ref.read(workoutSessionRepoProvider).value != repo) return;
+        setState(() => _recovering = true);
+        try {
+          await repo.moveLegacySessions(legacy, matches);
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Workout logs recovered.')));
+        } catch (error) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Couldn’t recover workout logs: $error')));
+        } finally {
+          if (mounted) setState(() => _recovering = false);
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final assignmentsAsync = ref.watch(weekAssignmentsProvider(_selectedDay));
+    final monday = DateUtils.addDaysToDate(_selectedDay, 1 - _selectedDay.weekday);
+    final assignmentsAsync = ref.watch(weekAssignmentsProvider(monday));
+    final plans = ref.watch(plansStreamProvider).value ?? const <ExercisePlan>[];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Exercise'),
         actions: [
+          IconButton(
+            tooltip: 'Check exercise form',
+            icon: const Icon(Icons.video_camera_front_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const ExerciseScoringCameraPage(),
+            )),
+          ),
           IconButton(
             tooltip: 'Analytics',
             onPressed: () {
@@ -118,66 +163,18 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen>
       body: TabBarView(
         controller: _tab,
         children: [
-          Column(
+          ListView(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: List.generate(7, (i) {
-                    final d = DateTime(_anchorMonday.year, _anchorMonday.month,
-                        _anchorMonday.day + i);
-                    final isSelected = _selectedDay.year == d.year &&
-                        _selectedDay.month == d.month &&
-                        _selectedDay.day == d.day;
-                    final isToday = DateTime.now().year == d.year &&
-                        DateTime.now().month == d.month &&
-                        DateTime.now().day == d.day;
-
-                    return Expanded(
-                      child: GestureDetector(
-                        onTap: () => _selectDay(d), 
-                        onLongPress: () => _openAssignmentSheet(d),
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: .12)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(_dowShort(d),
-                                  style: Theme.of(context).textTheme.labelMedium),
-                              const SizedBox(height: 4),
-                              CircleAvatar(
-                                radius: 14,
-                                backgroundColor: isToday
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).dividerColor,
-                                child: Text(
-                                  '${d.day}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelLarge
-                                      ?.copyWith(color: Colors.white),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
+                child: WeekSelector(
+                  selected: _selectedDay,
+                  onSelected: _selectDay,
+                  onDayLongPress: _openAssignmentSheet,
                 ),
               ),
 
+              if (assignmentsAsync.hasValue) _recoverPreviousSessions(plans),
               assignmentsAsync.when(
                 data: (assignments) {
                   final a = assignments[_selectedDay];
@@ -235,7 +232,6 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen>
                     );
                   }
 
-                  final plans = ref.read(plansStreamProvider).value ?? const <ExercisePlan>[];
                   final plan = plans.firstWhere(
                     (p) => p.key == a.planKey,
                     orElse: () => ExercisePlan(
@@ -354,21 +350,10 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen>
                 ),
               ),
               
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ExerciseScoringCameraPage()),
-                  );
-                },
-                icon: const Icon(Icons.hub_outlined),
-                label: const Text('Exercise Scoring'),
-              ),
-
-
               const SizedBox(height: 8),
 
-              Expanded(
+              Padding(
+                padding: const EdgeInsets.all(12),
                 child: Center(
                   child: Text(
                     'Tip: long press a day to assign a workout or rest day.',

@@ -19,35 +19,15 @@ class ExerciseHive {
 final exerciseApiProvider =
     Provider<ExerciseApiService>((_) => ExerciseApiService());
     
-class ExerciseFilter {
-  final String query;
-  final String? muscle;
-  final String? type;
-  final String? difficulty;
-  const ExerciseFilter({this.query = '', this.muscle, this.type, this.difficulty});
-  ExerciseFilter copyWith({String? query, String? muscle, String? type, String? difficulty}) =>
-      ExerciseFilter(
-        query: query ?? this.query,
-        muscle: muscle ?? this.muscle,
-        type: type ?? this.type,
-        difficulty: difficulty ?? this.difficulty,
-      );
-}
+typedef ExerciseSearch = ({String query, String? muscle});
 
-final exerciseFilterProvider =
-    StateProvider<ExerciseFilter>((_) => const ExerciseFilter());
-
-final exerciseSearchResultsProvider = FutureProvider.autoDispose((ref) async {
-  final f = ref.watch(exerciseFilterProvider);
-  if ((f.query.trim().length < 2) && (f.muscle == null || f.muscle!.isEmpty)) {
-    return <ExerciseApiItem>[];
-  }
-  return ref.read(exerciseApiProvider).search(
-        name: f.query.trim().isEmpty ? null : f.query.trim(),
-        muscle: f.muscle,
-        type: f.type,
-        difficulty: f.difficulty,
-      );
+final exerciseSearchResultsProvider = FutureProvider.autoDispose
+    .family<List<ExerciseApiItem>, ExerciseSearch>((ref, filter) async {
+  if (filter.query.length < 2 && filter.muscle == null) return [];
+  return ref.watch(exerciseApiProvider).search(
+    name: filter.query.isEmpty ? null : filter.query,
+    muscle: filter.muscle,
+  );
 });
 
 class ExercisePlanRepo {
@@ -94,8 +74,7 @@ class AssignmentRepo {
   final Box<PlanAssignment> box;
 
   Map<DateTime, PlanAssignment> _weekSnapshot(DateTime anyLocal) {
-    final monday = DateTime(anyLocal.year, anyLocal.month, anyLocal.day)
-        .subtract(Duration(days: anyLocal.weekday - DateTime.monday));
+    final monday = DateTime(anyLocal.year, anyLocal.month, anyLocal.day + 1 - anyLocal.weekday);
     final map = <DateTime, PlanAssignment>{};
     for (var i = 0; i < 7; i++) {
       final d = DateTime(monday.year, monday.month, monday.day + i);
@@ -172,7 +151,7 @@ class AssignmentRepo {
 final assignmentRepoProvider =
     Provider((ref) => AssignmentRepo(ref.watch(_assignBoxProvider)));
 
-final weekAssignmentsProvider = StreamProvider.family<Map<DateTime, PlanAssignment>, DateTime>(
+final weekAssignmentsProvider = StreamProvider.autoDispose.family<Map<DateTime, PlanAssignment>, DateTime>(
   (ref, anyLocal) => ref.watch(assignmentRepoProvider).watchWeek(anyLocal),
 );
 final _openExerciseBoxesProvider = FutureProvider<void>((ref) async {

@@ -28,9 +28,14 @@ class _PlanEditorPageState extends ConsumerState<PlanEditorPage> {
   }
 
   @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final repo = ref.watch(planRepoProvider);
-    final resultsAsync = ref.watch(exerciseSearchResultsProvider);
+    final resultsAsync = ref.watch(exerciseSearchResultsProvider((query: _query.trim(), muscle: _selectedMuscle)));
 
     return Scaffold(
       appBar: AppBar(
@@ -51,6 +56,7 @@ class _PlanEditorPageState extends ConsumerState<PlanEditorPage> {
                 );
                 return;
               }
+              final repo = ref.read(planRepoProvider);
               if (widget.existing == null) {
                 await repo.create(name: name, exerciseIds: _selected.toList());
               } else {
@@ -79,12 +85,7 @@ class _PlanEditorPageState extends ConsumerState<PlanEditorPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
-              onChanged: (v) {
-                setState(() => _query = v);
-                final f = ref.read(exerciseFilterProvider);
-                ref.read(exerciseFilterProvider.notifier)
-                    .state = f.copyWith(query: v);
-              },
+              onChanged: (v) => setState(() => _query = v),
               decoration: const InputDecoration(
                 labelText: 'Search exercises',
                 prefixIcon: Icon(Icons.search),
@@ -94,12 +95,7 @@ class _PlanEditorPageState extends ConsumerState<PlanEditorPage> {
           ),
           _MuscleGroupChips(
             selected: _selectedMuscle,
-            onChanged: (m) {
-              setState(() => _selectedMuscle = m);
-              final f = ref.read(exerciseFilterProvider);
-              ref.read(exerciseFilterProvider.notifier)
-                  .state = f.copyWith(muscle: m);
-            },
+            onChanged: (m) => setState(() => _selectedMuscle = m),
           ),
           const SizedBox(height: 4),
           Padding(
@@ -115,7 +111,7 @@ class _PlanEditorPageState extends ConsumerState<PlanEditorPage> {
           Expanded(
             child: resultsAsync.when(
               data: (items) {
-                if ((items as List).isEmpty && (_query.trim().length < 2) && (_selectedMuscle == null)) {
+                if (items.isEmpty && (_query.trim().length < 2) && (_selectedMuscle == null)) {
                   return const Center(child: Text('Start typing or pick a muscle group'));
                 }
                 final list = items;
